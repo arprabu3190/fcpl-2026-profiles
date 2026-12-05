@@ -12,7 +12,7 @@
  function proposedCard(number,round,a,b){
   const c=node('article','mc-card');c.append(node('small','',`M${String(number).padStart(2,'0')} · League · Round ${round}`));
   const v=node('div','mc-versus');v.append(node('b','',a),node('em','','VS'),node('b','',b));c.append(v);
-  c.append(node('p','mc-muted','Proposed fixture · Date to be announced'));return c;
+  c.append(node('p','mc-muted','Saturday, 30 Jan 2027 · Time TBC'));return c;
  }
 
  const team=id=>teams.find(t=>t.team_id===id)?.team_name||id||'TBD';
@@ -24,12 +24,26 @@
   c.append(node('p','mc-result',m.result_type==='Win'?`${team(m.winner_id)} won`:m.result_type));
   if(m.result_note)c.append(node('p','mc-muted',m.result_note));
   if(m.player_of_match)c.append(node('p','mc-muted','Player of Match: '+m.player_of_match));
- }else c.append(node('p','mc-muted',m.status==='Draft'?'Result pending confirmation':m.match_date||'Date to be announced'));
+ }else c.append(node('p','mc-muted',m.status==='Draft'?'Result pending confirmation':`${m.match_date||((m.stage==='League')?'2027-01-30':'2027-01-31')} · ${m.start_time?String(m.start_time).slice(0,5):'Time TBC'}`));
  return c;
  }
  function render(){const f=$('#mcFixtureCards'),r=$('#mcResultCards');f.replaceChildren();r.replaceChildren();matches.forEach(m=>{f.append(card(m));if(m.status==='Completed')r.append(card(m))});if(!f.children.length){let number=0;proposedRounds.forEach((round,index)=>round.forEach(([a,b])=>f.append(proposedCard(++number,index+1,a,b))));
   const info=node('p','mc-muted','Showing the proposed fixture schedule. Database fixtures have not been published yet.');f.prepend(info);
  }
+ // Knockout fixtures are public placeholders until qualifying teams are determined.
+ const knockouts=[
+  ['M16','Semifinal 1','League Rank 1','League Rank 4'],
+  ['M17','Semifinal 2','League Rank 2','League Rank 3'],
+  ['M18','Final','Winner SF1','Winner SF2']
+ ];
+ knockouts.forEach(([id,stage,a,b])=>{
+  if(matches.some(m=>m.match_id===id))return;
+  const c=node('article','mc-card mc-knockout');
+  c.append(node('small','',`${id} · ${stage}`));
+  const v=node('div','mc-versus');v.append(node('b','',a),node('em','','VS'),node('b','',b));c.append(v);
+  c.append(node('p','mc-muted','Sunday, 31 Jan 2027 · Time TBC'));
+  f.append(c);
+ });
  if(!r.children.length)r.append(node('p','mc-muted','No confirmed match results yet. Results will appear after the administrator confirms a match.'));
  const body=$('#mcStandings');body.replaceChildren();if(!standings.length){const tr=node('tr');const td=node('td','mc-muted','Points table unavailable until the Match Centre database is configured.');td.colSpan=9;tr.append(td);body.append(tr)}standings.sort((a,b)=>b.points-a.points-Number(b.nrr-a.nrr)||b.won-a.won||a.team_name.localeCompare(b.team_name));standings.forEach((s,i)=>{const tr=node('tr',i<4?'qualifies':'');[i+1,s.team_name,s.played,s.won,s.lost,s.tied,s.no_result,s.points,Number(s.nrr).toFixed(3)].forEach(v=>tr.append(node('td','',v)));body.append(tr)});
  const select=$('#mcMatch'),prior=select.value;select.replaceChildren();matches.forEach(m=>select.add(new Option(`${m.match_id}: ${team(m.team1_id)} vs ${team(m.team2_id)}`,m.match_id)));if(matches.some(m=>m.match_id===prior))select.value=prior;matchChange();}
@@ -41,7 +55,7 @@
  const nr=t==='No Result';const payload={p_match_id:m.match_id,p_result_type:t,p_winner_id:win,p_runs1:nr?null:integer('mcR1'),p_wickets1:nr?null:integer('mcW1'),p_balls1:nr?null:integer('mcB1'),p_allout1:$('#mcA1').value==='true',p_runs2:nr?null:integer('mcR2'),p_wickets2:nr?null:integer('mcW2'),p_balls2:nr?null:integer('mcB2'),p_allout2:$('#mcA2').value==='true',p_player_of_match:$('#mcPom').value.trim()||null,p_note:$('#mcNote').value.trim()||null,p_confirm:confirmResult};
  if(confirmResult&&!confirm('Confirm this result? It will immediately affect the public standings.'))return;
  const {data,error}=await db.rpc('fcpl_save_match_result',payload);if(error)throw error;$('#mcMessage').textContent=data;await load();}catch(e){$('#mcMessage').textContent=e.message}}
- async function auth(){const {data:{session}}=await db.auth.getSession();if(!session){$('#mc-admin').hidden=true;isAdmin=false;return}const {data,error}=await db.from('fcpl_match_admins').select('user_id').eq('user_id',session.user.id).maybeSingle();isAdmin=!error&&!!data;$('#mc-admin').hidden=!isAdmin;if(!isAdmin)$('#mc-admin').hidden=true;else $('#mc-admin').hidden=false}
+ async function auth(){const {data:{session}}=await db.auth.getSession();if(!session){$('#mc-admin').hidden=true;isAdmin=false;return}const {data,error}=await db.from('fcpl_match_admins').select('user_id').eq('user_id',session.user.id).maybeSingle();isAdmin=!error&&!!data;$('#mc-admin').hidden=!isAdmin;const access=document.getElementById('fcplMatchAccessMessage');if(access)access.textContent=isAdmin?'Authorized match administrator: result entry enabled.':'Sign in with an authorized match administrator account to enter results.'}
  
  $('#mcMatch').addEventListener('change',matchChange);$('#mcType').addEventListener('change',typeChange);$('#mcDraft').addEventListener('click',()=>save(false));$('#mcConfirm').addEventListener('click',()=>save(true));
  auth();load();db.auth.onAuthStateChange(()=>auth());

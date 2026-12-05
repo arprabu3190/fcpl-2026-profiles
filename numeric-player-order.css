@@ -1,0 +1,2 @@
+/* Retired shuffle/draw controller hidden. FCPL approved colors/fonts unchanged. */
+#admin .controllerGrid,#admin .controllerPreview,#admin .controllerActions,#admin .fcpl-retired-draw-ui,#admin [id^="draw"],#admin [id^="shuffle"]{display:none!important}
